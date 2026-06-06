@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>POOJA_M :: CSD ENGINEER // TERMINAL OS v2.6</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Bebas+Neue&family=Oxanium:wght@200..800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #050a05;
+    --bg2: #090f09;
+    --bg3: #0d140d;
+    --green: #00ff41;
+    --green-dim: #00cc33;
+    --green-dark: #003d0f;
+    --cyan: #00e5ff;
+    --cyan-dim: #00b8cc;
+    --amber: #ffb300;
+    --amber-dim: #cc8800;
+    --red: #ff3c3c;
+    --white: #e0ffe0;
+    --muted: #4a7a4a;
+    --border: #1a3a1a;
+    --scanline: rgba(0,255,65,0.03);
+  }
+
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--green);
+    font-family: 'JetBrains Mono', monospace;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* Custom Cursor */
+  #cursor {
+    position: fixed;
+    width: 18px; height: 18px;
+    border: 2px solid var(--green);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 99999;
+    transition: transform 0.1s, border-color 0.2s;
+    mix-blend-mode: difference;
+  }
+  #cursor-dot {
+    position: fixed;
+    width: 4px; height: 4px;
+    background: var(--cyan);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 99999;
+    transform: translate(-50%,-50%);
+  }
+
+  /* Scanlines overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      var(--scanline) 2px,
+      var(--scanline) 4px
+    );
+    pointer-events: none;
+    z-index: 9998;
+  }
+
+  /* CRT vignette */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.7) 100%);
+    pointer-events: none;
+    z-index: 9997;
+  }
+
+  /* ===================== BIOS BOOT ===================== */
+  #bios {
+    position: fixed; inset: 0;
+    background: #000;
+    z-index: 9999;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    color: #ccc;
+    padding: 40px;
+    flex-direction: column;
+    align-items: flex-start;
+    overflow: hidden;
+  }
+  #bios-content { max-width: 700px; width: 100%; }
+  #bios-content .line { opacity: 0; white-space: pre; }
+  #bios-content .line.visible { opacity: 1; }
+  #bios-content .g { color: var(--green); }
+  #bios-content .c { color: var(--cyan); }
+  #bios-content .a { color: var(--amber); }
+  #bios-content .w { color: #fff; font-weight: 700; }
+  #bios-progress-bar {
+    width: 0%;
+    height: 16px;
+    background: var(--green);
+    margin-top: 4px;
+    transition: width 0.05s linear;
+    box-shadow: 0 0 8px var(--green);
+  }
+  #bios-progress-wrap {
+    width: 100%;
+    height: 16px;
+    background: #111;
+    border: 1px solid #333;
+    margin-top: 2px;
+  }
+
+  /* ===================== NAVBAR ===================== */
+  #navbar {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 1000;
+    background: rgba(5,10,5,0.95);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 32px;
+    height: 48px;
+    font-size: 11px;
+  }
+  .nav-left { display: flex; align-items: center; gap: 16px; }
+  .nav-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    color: var(--green);
+    letter-spacing: 3px;
+    text-shadow: 0 0 10px var(--green);
+  }
+  .nav-path { color: var(--muted); }
+  .nav-path span { color: var(--cyan); }
+  .nav-links { display: flex; gap: 24px; align-items: center; }
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 11px;
+    transition: color 0.2s;
+    position: relative;
+  }
+  .nav-links a::before { content: './'; color: var(--green-dim); }
+  .nav-links a:hover { color: var(--green); text-shadow: 0 0 6px var(--green); }
+  .nav-right { display: flex; align-items: center; gap: 16px; }
+  #live-clock { color: var(--amber); font-size: 11px; }
+  .status-dot {
+    width: 6px; height: 6px;
+    background: var(--green);
+    border-radius: 50%;
+    box-shadow: 0 0 6px var(--green);
+    animation: pulse-dot 2s infinite;
+  }
+  @keyframes pulse-dot {
+    0%,100%{opacity:1} 50%{opacity:0.3}
+  }
+
+  /* ===================== SECTIONS ===================== */
+  section { padding: 100px 0 60px; position: relative; }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 32px; }
+
+  .section-header {
+    display: flex; align-items: center; gap: 16px;
+    margin-bottom: 48px;
+  }
+  .section-header .sec-num { color: var(--muted); font-size: 11px; }
+  .section-header .sec-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 36px;
+    letter-spacing: 4px;
+    color: var(--white);
+  }
+  .section-header .sec-title span { color: var(--green); }
+  .section-header::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--border), transparent);
+  }
+
+  /* ===================== HERO ===================== */
+  #hero {
+    min-height: 100vh;
+    display: flex; align-items: center;
+    padding-top: 48px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Grid bg */
+  #hero::before {
+    content: '';
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,65,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,65,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    animation: grid-scroll 20s linear infinite;
+  }
+  @keyframes grid-scroll {
+    0%{background-position:0 0} 100%{background-position:40px 40px}
+  }
+
+  .hero-inner { position: relative; z-index: 1; }
+
+  .hero-tag {
+    font-size: 11px;
+    color: var(--cyan);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .hero-tag::before { content: '> '; color: var(--green); }
+
+  .hero-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(64px, 12vw, 140px);
+    line-height: 0.9;
+    letter-spacing: 6px;
+    color: var(--white);
+    position: relative;
+    display: inline-block;
+  }
+  .hero-name .glitch-wrap { position: relative; display: inline-block; }
+  .hero-name .glitch-wrap::before,
+  .hero-name .glitch-wrap::after {
+    content: attr(data-text);
+    position: absolute; top: 0; left: 0;
+    width: 100%;
+    overflow: hidden;
+  }
+  .hero-name .glitch-wrap::before {
+    color: var(--cyan);
+    clip-path: polygon(0 30%, 100% 30%, 100% 55%, 0 55%);
+    animation: glitch-a 4s infinite;
+    text-shadow: -2px 0 var(--cyan);
+  }
+  .hero-name .glitch-wrap::after {
+    color: var(--amber);
+    clip-path: polygon(0 60%, 100% 60%, 100% 80%, 0 80%);
+    animation: glitch-b 4s infinite;
+    text-shadow: 2px 0 var(--amber);
+  }
+  @keyframes glitch-a {
+    0%,90%,100%{transform:translateX(0)} 92%{transform:translateX(-4px)} 94%{transform:translateX(4px)} 96%{transform:translateX(-2px)}
+  }
+  @keyframes glitch-b {
+    0%,90%,100%{transform:translateX(0)} 93%{transform:translateX(5px)} 95%{transform:translateX(-3px)} 97%{transform:translateX(2px)}
+  }
+
+  .hero-name-accent {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(64px, 12vw, 140px);
+    line-height: 0.9;
+    letter-spacing: 6px;
+    color: var(--green);
+    text-shadow: 0 0 30px rgba(0,255,65,0.5);
+    display: block;
+  }
+
+  .hero-role {
+    font-family: 'Oxanium', sans-serif;
+    font-size: 14px;
+    color: var(--muted);
+    letter-spacing: 3px;
+    margin-top: 20px;
+    text-transform: uppercase;
+  }
+  .hero-role span { color: var(--amber); }
+
+  /* Terminal box */
+  .hero-terminal {
+    margin-top: 40px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    max-width: 580px;
+    overflow: hidden;
+    box-shadow: 0 0 30px rgba(0,255,65,0.07), inset 0 0 20px rgba(0,0,0,0.5);
+  }
+  .term-bar {
+    background: var(--bg3);
+    padding: 8px 14px;
+    display: flex; align-items: center; gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .term-dot { width:10px;height:10px;border-radius:50%; }
+  .term-dot.r{background:#ff5f57;} .term-dot.y{background:#ffbd2e;} .term-dot.g{background:#28c840;}
+  .term-title { color: var(--muted); font-size: 10px; margin-left: 8px; }
+  .term-body { padding: 16px 20px; font-size: 12px; line-height: 2; min-height: 120px; }
+  .term-line { display: flex; gap: 8px; }
+  .term-prompt { color: var(--green); white-space: nowrap; }
+  .term-cmd { color: var(--white); }
+  .term-output { color: var(--cyan); padding-left: 28px; }
+  .term-output.amber { color: var(--amber); }
+  .term-cursor {
+    display: inline-block;
+    width: 8px; height: 14px;
+    background: var(--green);
+    vertical-align: middle;
+    animation: blink 1s step-end infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* Hero stats */
+  .hero-stats {
+    display: flex; gap: 32px; margin-top: 40px; flex-wrap: wrap;
+  }
+  .stat-box {
+    border: 1px solid var(--border);
+    padding: 14px 20px;
+    min-width: 110px;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-box::before {
+    content: '';
+    position: absolute; top: 0; left: 0;
+    width: 3px; height: 100%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+  }
+  .stat-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 36px;
+    color: var(--green);
+    text-shadow: 0 0 10px rgba(0,255,65,0.5);
+    line-height: 1;
+  }
+  .stat-label { font-size: 9px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-top: 4px; }
+
+  /* ===================== SKILLS ===================== */
+  #skills { background: var(--bg); }
+
+  .skills-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2px;
+  }
+  .skill-cat {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+  .skill-cat:hover { border-color: var(--green-dim); }
+  .skill-cat:hover .skill-cat-glow { opacity: 1; }
+  .skill-cat-glow {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at top left, rgba(0,255,65,0.04), transparent 70%);
+    opacity: 0; transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  .skill-cat-head {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 16px;
+  }
+  .skill-cat-icon {
+    font-size: 18px;
+    width: 36px; height: 36px;
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--cyan);
+  }
+  .skill-cat-name {
+    font-family: 'Oxanium', sans-serif;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--amber);
+  }
+  .skill-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .skill-tag {
+    font-size: 10px;
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .skill-tag:hover {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(0,255,65,0.05);
+    box-shadow: 0 0 6px rgba(0,255,65,0.2);
+  }
+
+  /* ===================== CERTIFICATIONS ===================== */
+  #certifications { background: var(--bg); }
+
+  .cert-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .cert-card {
+    border: 1px solid var(--border);
+    padding: 16px 20px;
+    display: flex; align-items: flex-start; gap: 12px;
+    transition: all 0.3s;
+    position: relative; overflow: hidden;
+    background: var(--bg2);
+  }
+  .cert-card:hover {
+    border-color: var(--cyan-dim);
+    box-shadow: 0 0 14px rgba(0,229,255,0.08);
+  }
+  .cert-card::before {
+    content: '';
+    position: absolute; bottom: 0; left: 0;
+    width: 0; height: 1px;
+    background: var(--cyan);
+    transition: width 0.4s ease;
+  }
+  .cert-card:hover::before { width: 100%; }
+  .cert-idx {
+    font-size: 9px;
+    color: var(--amber);
+    opacity: 0.6;
+    min-width: 24px;
+    padding-top: 2px;
+  }
+  .cert-name { font-size: 11px; color: var(--white); line-height: 1.5; }
+  .cert-issuer { font-size: 9px; color: var(--muted); margin-top: 4px; letter-spacing: 1px; }
+
+  /* ===================== PROJECTS ===================== */
+  #projects { background: var(--bg); }
+
+  .projects-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+  }
+  .proj-card {
+    border: 1px solid var(--border);
+    background: var(--bg2);
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s;
+  }
+  .proj-card:hover {
+    border-color: var(--green-dim);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.4), 0 0 20px rgba(0,255,65,0.06);
+  }
+  .proj-card.featured { border-color: rgba(0,229,255,0.3); }
+  .proj-card.featured::before {
+    content: 'HACKATHON';
+    position: absolute; top: 12px; right: 12px;
+    font-size: 8px; color: var(--cyan); letter-spacing: 2px;
+    border: 1px solid rgba(0,229,255,0.3);
+    padding: 2px 8px;
+  }
+  .proj-card.award::before {
+    content: 'AWARD';
+    background: rgba(255,179,0,0.1);
+    border: 1px solid rgba(255,179,0,0.4);
+    color: var(--amber);
+  }
+  .proj-num {
+    font-size: 9px; color: var(--muted);
+    margin-bottom: 12px; display: block;
+  }
+  .proj-name {
+    font-family: 'Oxanium', sans-serif;
+    font-size: 16px; font-weight: 700;
+    color: var(--white);
+    margin-bottom: 12px;
+    letter-spacing: 1px;
+  }
+  .proj-desc { font-size: 11px; color: var(--muted); line-height: 1.8; }
+  .proj-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+  .proj-tag {
+    font-size: 9px; padding: 2px 8px;
+    border: 1px solid var(--green-dark);
+    color: var(--green-dim);
+    letter-spacing: 1px;
+  }
+
+  /* ===================== ACHIEVEMENTS ===================== */
+  #achievements { background: var(--bg); }
+
+  .ach-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 12px;
+  }
+  .ach-card {
+    border: 1px solid var(--border);
+    background: var(--bg2);
+    padding: 20px;
+    display: flex; gap: 16px;
+    align-items: flex-start;
+    transition: border-color 0.3s;
+  }
+  .ach-card:hover { border-color: var(--amber-dim); }
+  .ach-rank {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 32px;
+    line-height: 1;
+    min-width: 40px;
+  }
+  .ach-rank.gold { color: var(--amber); text-shadow: 0 0 10px rgba(255,179,0,0.4); }
+  .ach-rank.silver { color: #aaa; }
+  .ach-rank.bronze { color: #cd7f32; }
+  .ach-rank.special { color: var(--cyan); font-size: 22px; padding-top: 4px; }
+  .ach-title { font-size: 12px; color: var(--white); font-weight: 600; line-height: 1.4; }
+  .ach-sub { font-size: 10px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+
+  /* ===================== HACKATHONS ===================== */
+  #hackathons { background: var(--bg); }
+
+  .hack-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px;
+  }
+  .hack-item {
+    border: 1px solid var(--border);
+    background: var(--bg2);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s;
+  }
+  .hack-item:hover { border-color: rgba(0,229,255,0.4); }
+  .hack-item::after {
+    content: '';
+    position: absolute; top: 0; right: 0;
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, transparent 50%, rgba(0,229,255,0.08) 50%);
+  }
+  .hack-name {
+    font-family: 'Oxanium', sans-serif;
+    font-size: 13px; font-weight: 700;
+    color: var(--cyan);
+    margin-bottom: 8px;
+  }
+  .hack-desc { font-size: 10px; color: var(--muted); line-height: 1.7; }
+
+  /* ===================== CONTACT / TERMINAL ===================== */
+  #contact { background: var(--bg); }
+
+  .contact-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+  @media(max-width:768px){ .contact-layout{ grid-template-columns:1fr; } }
+
+  .contact-info { }
+  .contact-item {
+    display: flex; align-items: flex-start; gap: 12px;
+    margin-bottom: 20px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    transition: border-color 0.3s;
+  }
+  .contact-item:hover { border-color: var(--green-dim); }
+  .contact-icon { color: var(--green); font-size: 14px; min-width: 20px; margin-top: 2px; }
+  .contact-label { font-size: 9px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 4px; }
+  .contact-val { font-size: 12px; color: var(--white); }
+  .contact-val a { color: var(--cyan); text-decoration: none; }
+  .contact-val a:hover { text-shadow: 0 0 6px var(--cyan); }
+
+  /* Interactive terminal */
+  .inter-terminal {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    box-shadow: 0 0 30px rgba(0,255,65,0.05);
+  }
+  .inter-term-bar {
+    background: var(--bg3);
+    padding: 8px 14px;
+    display: flex; align-items: center; gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .inter-term-title { color: var(--muted); font-size: 10px; margin-left: 8px; }
+  #term-output-area {
+    padding: 16px 20px;
+    font-size: 11px;
+    line-height: 1.8;
+    min-height: 220px;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  #term-output-area::-webkit-scrollbar { width: 4px; }
+  #term-output-area::-webkit-scrollbar-thumb { background: var(--border); }
+  .to-line { margin-bottom: 2px; }
+  .to-line.cmd { color: var(--green); }
+  .to-line.out { color: var(--white); padding-left: 16px; }
+  .to-line.err { color: var(--red); }
+  .to-line.info { color: var(--cyan); padding-left: 16px; }
+  .to-line.amber { color: var(--amber); padding-left: 16px; }
+  .term-input-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--bg3);
+  }
+  .term-input-prompt { color: var(--green); font-size: 12px; white-space: nowrap; }
+  #term-input {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--white);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    caret-color: var(--green);
+  }
+  .term-hint { font-size: 10px; color: var(--muted); padding: 6px 20px 12px; }
+
+  /* ===================== FOOTER ===================== */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 24px 32px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; color: var(--muted);
+    flex-wrap: wrap; gap: 12px;
+  }
+  footer .ft-left span { color: var(--green); }
+  footer .ft-right { display: flex; gap: 20px; }
+  footer a { color: var(--muted); text-decoration: none; transition: color 0.2s; }
+  footer a:hover { color: var(--cyan); }
+
+  /* ===================== SCROLL ANIMATIONS ===================== */
+  .fade-in {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  .fade-in.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Responsive */
+  @media(max-width:600px){
+    .nav-links { display: none; }
+    .hero-stats { gap: 16px; }
+    .section-header .sec-title { font-size: 26px; }
+    .contact-layout { grid-template-columns: 1fr; }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  /* Selection */
+  ::selection { background: rgba(0,255,65,0.2); color: var(--green); }
+</style>
+</head>
+<body>
+
+<!-- Custom cursor -->
+<div id="cursor"></div>
+<div id="cursor-dot"></div>
+
+<!-- ===================== BIOS BOOT SCREEN ===================== -->
+<div id="bios">
+  <div id="bios-content">
+    <div class="line w" id="bl0">POOJA-OS BIOS v2.6  —  SONA COLLEGE OF TECHNOLOGY // CSD</div>
+    <div class="line" id="bl1"></div>
+    <div class="line" id="bl2">CPU: <span class="g">Python Intelligence Engine @ 8.7 GPA</span></div>
+    <div class="line" id="bl3">RAM: <span class="g">6 Projects Loaded | 4 Hackathons | 10 Certifications</span></div>
+    <div class="line" id="bl4">GPU: <span class="g">UI/UX Render Engine (Figma 2024)</span></div>
+    <div class="line" id="bl5"></div>
+    <div class="line" id="bl6">Detecting devices...</div>
+    <div class="line" id="bl7"><span class="c">  [OK]</span> Machine Learning core initialised</div>
+    <div class="line" id="bl8"><span class="c">  [OK]</span> Full-Stack modules loaded</div>
+    <div class="line" id="bl9"><span class="c">  [OK]</span> Design Thinking framework active</div>
+    <div class="line" id="bl10"><span class="c">  [OK]</span> Generative AI subsystem online</div>
+    <div class="line" id="bl11"><span class="a">  [AWARD]</span> 1st Prize UI/UX — Pixel Era Event detected</div>
+    <div class="line" id="bl12"><span class="a">  [AWARD]</span> Smart India Hackathon participant flag set</div>
+    <div class="line" id="bl13"></div>
+    <div class="line" id="bl14">Loading OS kernel...</div>
+    <div id="bios-progress-wrap"><div id="bios-progress-bar"></div></div>
+    <div class="line" id="bl15"></div>
+    <div class="line g" id="bl16">PORTFOLIO OS READY. BOOTING...</div>
+  </div>
+</div>
+
+<!-- ===================== NAVBAR ===================== -->
+<nav id="navbar" style="opacity:0;transition:opacity 0.5s;">
+  <div class="nav-left">
+    <div class="nav-logo">POOJA_M</div>
+    <div class="nav-path"><span>~/portfolio</span> $</div>
+  </div>
+  <div class="nav-links">
+    <a href="#skills">skills</a>
+    <a href="#projects">projects</a>
+    <a href="#certifications">certs</a>
+    <a href="#achievements">awards</a>
+    <a href="#hackathons">hackathons</a>
+    <a href="#contact">contact</a>
+  </div>
+  <div class="nav-right">
+    <div class="status-dot"></div>
+    <div id="live-clock">--:--:--</div>
+  </div>
+</nav>
+
+<!-- ===================== HERO ===================== -->
+<section id="hero">
+  <div class="container">
+    <div class="hero-inner">
+      <div class="hero-tag">CSD ENGINEER // AI & DATA SCIENCE // FULL-STACK</div>
+      <div class="hero-name">
+        <div class="glitch-wrap" data-text="POOJA">POOJA</div>
+        <span class="hero-name-accent">MADESWARAN</span>
+      </div>
+      <div class="hero-role">
+        Computer Science & Design &nbsp;|&nbsp; <span>Salem, Tamil Nadu</span>
+      </div>
+
+      <div class="hero-terminal">
+        <div class="term-bar">
+          <div class="term-dot r"></div>
+          <div class="term-dot y"></div>
+          <div class="term-dot g"></div>
+          <span class="term-title">pooja@portfolio:~$</span>
+        </div>
+        <div class="term-body" id="hero-term-body">
+        </div>
+      </div>
+
+      <div class="hero-stats">
+        <div class="stat-box">
+          <div class="stat-num">6</div>
+          <div class="stat-label">AI Projects</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num">4</div>
+          <div class="stat-label">Hackathons</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num">8.7</div>
+          <div class="stat-label">CGPA</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num">10+</div>
+          <div class="stat-label">Certifications</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num">3</div>
+          <div class="stat-label">Awards Won</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== SKILLS ===================== -->
+<section id="skills">
+  <div class="container">
+    <div class="section-header fade-in">
+      <span class="sec-num">01</span>
+      <h2 class="sec-title">TECH_<span>STACK</span></h2>
+    </div>
+    <div class="skills-grid">
+      <div class="skill-cat fade-in">
+        <div class="skill-cat-glow"></div>
+        <div class="skill-cat-head">
+          <div class="skill-cat-icon">{ }</div>
+          <div class="skill-cat-name">Programming Languages</div>
+        </div>
+        <div class="skill-tags">
+          <span class="skill-tag">Python</span>
+          <span class="skill-tag">C</span>
+          <span class="skill-tag">C++</span>
+          <span class="skill-tag">Java</span>
+          <span class="skill-tag">OOP</span>
+        </div>
+      </div>
+      <div class="skill-cat fade-in">
+        <div class="skill-cat-glow"></div>
+        <div class="skill-cat-head">
+          <div class="skill-cat-icon">AI</div>
+          <div class="skill-cat-name">AI & Machine Learning</div>
+        </div>
+        <div class="skill-tags">
+          <span class="skill-tag">Machine Learning</span>
+          <span class="skill-tag">Deep Learning</span>
+          <span class="skill-tag">Data Analysis</span>
+          <span class="skill-tag">Data Science</span>
+          <span class="skill-tag">Data Visualization</span>
+          <span class="skill-tag">Generative AI</span>
+          <span class="skill-tag">AI Tools</span>
+        </div>
+      </div>
+      <div class="skill-cat fade-in">
+        <div class="skill-cat-glow"></div>
+        <div class="skill-cat-head">
+          <div class="skill-cat-icon">UX</div>
+          <div class="skill-cat-name">Design & UX</div>
+        </div>
+        <div class="skill-tags">
+          <span class="skill-tag">UI/UX Design</span>
+          <span class="skill-tag">Figma</span>
+          <span class="skill-tag">Design Thinking</span>
+          <span class="skill-tag">Prototyping</span>
+          <span class="skill-tag">User-Centric Dev</span>
+        </div>
+      </div>
+      <div class="skill-cat fade-in">
+        <div class="skill-cat-glow"></div>
+        <div class="skill-cat-head">
+          <div class="skill-cat-icon">&lt;/&gt;</div>
+          <div class="skill-cat-name">Web & App Development</div>
+        </div>
+        <div class="skill-tags">
+          <span class="skill-tag">Full-Stack Dev</span>
+          <span class="skill-tag">Web Development</span>
+          <span class="skill-tag">App Development</span>
+        </div>
+      </div>
+      <div class="skill-cat fade-in">
+        <div class="skill-cat-glow"></div>
+        <div class="skill-cat-head">
+          <div class="skill-cat-icon">⚙</div>
+          <div class="skill-cat-name">Tools & Platforms</div>
+        </div>
+        <div class="skill-tags">
+          <span class="skill-tag">GitHub</span>
+          <span class="skill-tag">VS Code</span>
+          <span class="skill-tag">Intel Skill Dunia</span>
+          <span class="skill-tag">NPTEL</span>
+          <span class="skill-tag">Future Skills Prime</span>
+          <span class="skill-tag">Infosys Springboard</span>
+          <span class="skill-tag">Internshala</span>
+        </div>
+      </div>
+      <div class="skill-cat fade-in">
+        <div class="skill-cat-glow"></div>
+        <div class="skill-cat-head">
+          <div class="skill-cat-icon">↯</div>
+          <div class="skill-cat-name">Soft Skills</div>
+        </div>
+        <div class="skill-tags">
+          <span class="skill-tag">Analytical Thinking</span>
+          <span class="skill-tag">Problem-Solving</span>
+          <span class="skill-tag">Decision Making</span>
+          <span class="skill-tag">Leadership</span>
+          <span class="skill-tag">Communication</span>
+          <span class="skill-tag">Adaptability</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== PROJECTS ===================== -->
+<section id="projects">
+  <div class="container">
+    <div class="section-header fade-in">
+      <span class="sec-num">02</span>
+      <h2 class="sec-title">AI_<span>PROJECTS</span></h2>
+    </div>
+    <div class="projects-grid">
+
+      <div class="proj-card fade-in">
+        <span class="proj-num">// 01</span>
+        <div class="proj-name">AI Traffic Management System</div>
+        <div class="proj-desc">Real-time AI-based signal optimisation system designed to reduce urban traffic congestion through intelligent scheduling algorithms.</div>
+        <div class="proj-tags">
+          <span class="proj-tag">Python</span>
+          <span class="proj-tag">AI</span>
+          <span class="proj-tag">Real-Time</span>
+          <span class="proj-tag">Signal Optimisation</span>
+        </div>
+      </div>
+
+      <div class="proj-card fade-in">
+        <span class="proj-num">// 02</span>
+        <div class="proj-name">Gram Pulse</div>
+        <div class="proj-desc">AI assistant built for farmers delivering crop recommendations, weather forecasts, and market insights in regional language for rural accessibility.</div>
+        <div class="proj-tags">
+          <span class="proj-tag">AI</span>
+          <span class="proj-tag">NLP</span>
+          <span class="proj-tag">Regional Language</span>
+          <span class="proj-tag">AgriTech</span>
+        </div>
+      </div>
+
+      <div class="proj-card award fade-in">
+        <span class="proj-num">// 03</span>
+        <div class="proj-name">EmpowerGrid</div>
+        <div class="proj-desc">AI-powered business partner platform designed for women entrepreneurs. Awarded 2nd Prize at Paper Presentation for its impact-driven approach.</div>
+        <div class="proj-tags">
+          <span class="proj-tag">AI</span>
+          <span class="proj-tag">Entrepreneurship</span>
+          <span class="proj-tag">Women Empowerment</span>
+          <span class="proj-tag">2nd Prize</span>
+        </div>
+      </div>
+
+      <div class="proj-card fade-in">
+        <span class="proj-num">// 04</span>
+        <div class="proj-name">Emergency Communication Bridge</div>
+        <div class="proj-desc">Multi-modal accessibility system integrating sign language recognition, emotion detection, and acoustic analysis for emergency communication.</div>
+        <div class="proj-tags">
+          <span class="proj-tag">Deep Learning</span>
+          <span class="proj-tag">Sign Language</span>
+          <span class="proj-tag">Accessibility</span>
+          <span class="proj-tag">Multi-Modal</span>
+        </div>
+      </div>
+
+      <div class="proj-card featured fade-in">
+        <span class="proj-num">// 05</span>
+        <div class="proj-name">Kolam Verse</div>
+        <div class="proj-desc">AI-powered digital art and cultural heritage platform showcasing traditional Kolam art. Selected and presented at Smart India Hackathon (National Level).</div>
+        <div class="proj-tags">
+          <span class="proj-tag">Generative AI</span>
+          <span class="proj-tag">Cultural Heritage</span>
+          <span class="proj-tag">Digital Art</span>
+          <span class="proj-tag">SIH 2024</span>
+        </div>
+      </div>
+
+      <div class="proj-card featured fade-in">
+        <span class="proj-num">// 06</span>
+        <div class="proj-name">Bangalore Traffic AI</div>
+        <div class="proj-desc">Predictive AI model engineered to reduce city-wide traffic congestion in Bangalore. Built and demonstrated at Gridlock Hackathon 2.0.</div>
+        <div class="proj-tags">
+          <span class="proj-tag">Predictive AI</span>
+          <span class="proj-tag">Traffic ML</span>
+          <span class="proj-tag">Gridlock 2.0</span>
+          <span class="proj-tag">Smart City</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ===================== CERTIFICATIONS ===================== -->
+<section id="certifications">
+  <div class="container">
+    <div class="section-header fade-in">
+      <span class="sec-num">03</span>
+      <h2 class="sec-title">CERTIFI<span>CATIONS</span></h2>
+    </div>
+    <div class="cert-grid">
+      <div class="cert-card fade-in"><div class="cert-idx">01</div><div><div class="cert-name">Python for Data Science</div><div class="cert-issuer">NPTEL</div></div></div>
+      <div class="cert-card fade-in"><div class="cert-idx">02</div><div><div class="cert-name">Design Thinking: A Primer</div><div class="cert-issuer">NPTEL</div></div></div>
+      <div class="cert-card fade-in"><div class="cert-idx">03</div><div><div class="cert-name">AI for Entrepreneurship</div><div class="cert-issuer">Intel Skill Dunia</div></div></div>
+      <div class="cert-card fade-in"><div class="cert-idx">04</div><div><div class="cert-name">Data Science with AI</div><div class="cert-issuer">Internshala — Internship Completed</div></div></div>
+      <div class="cert-card fade-in"><div class="cert-idx">05</div><div><div class="cert-name">Digital 101</div><div class="cert-issuer">Future Skills Prime</div></div></div>
+      <div class="cert-card fade-in"><div class="cert-idx">06</div><div><div class="cert-name">Digital Engineering</div><div class="cert-issuer">Future Skills Prime</div></div></div>
+      <div class="cert-card fade-in"><div class="cert-idx">07</div><div><div class="cert-name">Data Visualization</div><div class="cert-issuer">Future Skills Prime (NASSCOM)</div></div></div>
+      <div class="cert-card fade-in"><div class="cert-idx">08</div><div><div class="cert-name">Gen AI Career Accelerator</div><div class="cert-issuer">Generative AI Track</div></div></div>
+      <div class="cert-card fade-in"><div class="cert-idx">09</div><div><div class="cert-name">Pragati Internship</div><div class="cert-issuer">Infosys Springboard</div></div></div>
+      <div class="cert-card fade-in"><div class="cert-idx">10</div><div><div class="cert-name">Programming in C, C++ & Java</div><div class="cert-issuer">Core Language Fundamentals</div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== ACHIEVEMENTS ===================== -->
+<section id="achievements">
+  <div class="container">
+    <div class="section-header fade-in">
+      <span class="sec-num">04</span>
+      <h2 class="sec-title">AWARDS &amp; <span>ACHIEVEMENTS</span></h2>
+    </div>
+    <div class="ach-grid">
+
+      <div class="ach-card fade-in">
+        <div class="ach-rank gold">1ST</div>
+        <div>
+          <div class="ach-title">UI/UX Design — Pixel Era UI Design Event</div>
+          <div class="ach-sub">1st Prize winner for outstanding design execution and user experience innovation</div>
+        </div>
+      </div>
+
+      <div class="ach-card fade-in">
+        <div class="ach-rank silver">2ND</div>
+        <div>
+          <div class="ach-title">Paper Presentation — EmpowerGrid Project</div>
+          <div class="ach-sub">2nd Prize for AI business platform for women entrepreneurs</div>
+        </div>
+      </div>
+
+      <div class="ach-card fade-in">
+        <div class="ach-rank bronze">3RD</div>
+        <div>
+          <div class="ach-title">International Paper Presentation — ICTCIT 2025</div>
+          <div class="ach-sub">3rd Prize at SRM University, Chennai for international-level research presentation</div>
+        </div>
+      </div>
+
+      <div class="ach-card fade-in">
+        <div class="ach-rank special">♀</div>
+        <div>
+          <div class="ach-title">Shortlisted — Women's Flipkart Internship</div>
+          <div class="ach-sub">GWC 7.0 — Selected at national level for this prestigious program</div>
+        </div>
+      </div>
+
+      <div class="ach-card fade-in">
+        <div class="ach-rank special">◈</div>
+        <div>
+          <div class="ach-title">National Presenter — Smart India Hackathon</div>
+          <div class="ach-sub">Selected and presented Kolam Verse at the Government of India's national-level hackathon</div>
+        </div>
+      </div>
+
+      <div class="ach-card fade-in">
+        <div class="ach-rank special">★</div>
+        <div>
+          <div class="ach-title">Sun TV Events — National Media Recognition</div>
+          <div class="ach-sub">Award winner with national-level media recognition</div>
+        </div>
+      </div>
+
+      <div class="ach-card fade-in">
+        <div class="ach-rank special">✍</div>
+        <div>
+          <div class="ach-title">Published Co-Author — 'Mounathin Satham'</div>
+          <div class="ach-sub">Tamil Literature Anthology published by JEC Publication</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ===================== HACKATHONS ===================== -->
+<section id="hackathons">
+  <div class="container">
+    <div class="section-header fade-in">
+      <span class="sec-num">05</span>
+      <h2 class="sec-title">HACKA<span>THONS</span></h2>
+    </div>
+    <div class="hack-list">
+
+      <div class="hack-item fade-in">
+        <div class="hack-name">UIDAI Data Hackathon</div>
+        <div class="hack-desc">Competed in national data-driven problem solving challenge organised by UIDAI</div>
+      </div>
+
+      <div class="hack-item fade-in">
+        <div class="hack-name">Google Gemini 3 Hackathon</div>
+        <div class="hack-desc">Developed an AI application in this competitive national-level Google hackathon</div>
+      </div>
+
+      <div class="hack-item fade-in">
+        <div class="hack-name">Smart India Hackathon</div>
+        <div class="hack-desc">Built Kolam Verse and presented at the government's national-level hackathon stage</div>
+      </div>
+
+      <div class="hack-item fade-in">
+        <div class="hack-name">Gridlock Hackathon 2.0</div>
+        <div class="hack-desc">Engineered the Bangalore Traffic AI predictive model to solve city-scale congestion</div>
+      </div>
+
+    </div>
+
+    <div style="margin-top:32px;">
+      <div class="section-header fade-in" style="margin-bottom:20px;">
+        <span class="sec-num" style="font-size:10px;">EXTRA</span>
+        <h3 style="font-family:'Oxanium',sans-serif;font-size:14px;letter-spacing:3px;color:var(--amber);">EXTRACURRICULAR</h3>
+      </div>
+      <div class="hack-list">
+        <div class="hack-item fade-in">
+          <div class="hack-name" style="color:var(--amber);">Speak for India — Debate</div>
+          <div class="hack-desc">Represented college at state-level inter-collegiate debate organised by Federal Bank</div>
+        </div>
+        <div class="hack-item fade-in">
+          <div class="hack-name" style="color:var(--amber);">Event Hosting & RJ Anchoring</div>
+          <div class="hack-desc">Led Tamil oration, cultural performances, and college-level events as host and anchor</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== CONTACT ===================== -->
+<section id="contact">
+  <div class="container">
+    <div class="section-header fade-in">
+      <span class="sec-num">06</span>
+      <h2 class="sec-title">INIT_<span>CONTACT</span></h2>
+    </div>
+    <div class="contact-layout">
+
+      <div class="contact-info fade-in">
+        <div class="contact-item">
+          <div class="contact-icon">📞</div>
+          <div>
+            <div class="contact-label">Phone</div>
+            <div class="contact-val">+91 8122517070</div>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-icon">✉</div>
+          <div>
+            <div class="contact-label">Email</div>
+            <div class="contact-val"><a href="mailto:pooja.24csd@sonatech.ac.in">pooja.24csd@sonatech.ac.in</a></div>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-icon">⌖</div>
+          <div>
+            <div class="contact-label">Location</div>
+            <div class="contact-val">Salem, Tamil Nadu, India</div>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-icon">in</div>
+          <div>
+            <div class="contact-label">LinkedIn</div>
+            <div class="contact-val"><a href="https://linkedin.com/in/pooja-madeswaran-2415a5340" target="_blank">pooja-madeswaran-2415a5340</a></div>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-icon">⌥</div>
+          <div>
+            <div class="contact-label">GitHub</div>
+            <div class="contact-val"><a href="https://github.com/Pooja-123445" target="_blank">github.com/Pooja-123445</a></div>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-icon">⌬</div>
+          <div>
+            <div class="contact-label">Languages</div>
+            <div class="contact-val" style="color:var(--muted);">Tamil &nbsp;|&nbsp; English &nbsp;|&nbsp; Hindi</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="inter-terminal fade-in">
+        <div class="inter-term-bar">
+          <div class="term-dot r"></div>
+          <div class="term-dot y"></div>
+          <div class="term-dot g"></div>
+          <span class="inter-term-title">pooja@portfolio:~/contact$ interactive</span>
+        </div>
+        <div id="term-output-area"></div>
+        <div class="term-input-row">
+          <span class="term-input-prompt">pooja@portfolio:~$</span>
+          <input type="text" id="term-input" placeholder="type a command..." autocomplete="off" spellcheck="false"/>
+        </div>
+        <div class="term-hint">try: help | about | projects | skills | contact | hackathons | education</div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ===================== FOOTER ===================== -->
+<footer>
+  <div class="ft-left">
+    <span>POOJA_M</span> &nbsp;// Computer Science & Design Engineer &nbsp;// &nbsp;Sona College of Technology
+  </div>
+  <div class="ft-right">
+    <a href="mailto:pooja.24csd@sonatech.ac.in">email</a>
+    <a href="https://linkedin.com/in/pooja-madeswaran-2415a5340" target="_blank">linkedin</a>
+    <a href="https://github.com/Pooja-123445" target="_blank">github</a>
+  </div>
+</footer>
+
+<!-- ===================== JS ===================== -->
+<script>
+// ---- CURSOR ----
+const cursor = document.getElementById('cursor');
+const cursorDot = document.getElementById('cursor-dot');
+document.addEventListener('mousemove', e => {
+  cursor.style.left = (e.clientX - 9) + 'px';
+  cursor.style.top = (e.clientY - 9) + 'px';
+  cursorDot.style.left = e.clientX + 'px';
+  cursorDot.style.top = e.clientY + 'px';
+});
+document.querySelectorAll('a, button, input, .skill-tag, .proj-card, .cert-card').forEach(el => {
+  el.addEventListener('mouseenter', () => { cursor.style.transform = 'scale(2)'; cursor.style.borderColor = 'var(--cyan)'; });
+  el.addEventListener('mouseleave', () => { cursor.style.transform = 'scale(1)'; cursor.style.borderColor = 'var(--green)'; });
+});
+
+// ---- BIOS BOOT ----
+const biosLines = document.querySelectorAll('#bios-content .line');
+const biosBar = document.getElementById('bios-progress-bar');
+let lineDelay = 0;
+biosLines.forEach((line, i) => {
+  lineDelay += (i === 0) ? 200 : (i < 6 ? 180 : 130);
+  const d = lineDelay;
+  setTimeout(() => { line.classList.add('visible'); }, d);
+});
+// Progress bar
+let prog = 0;
+const progInterval = setInterval(() => {
+  prog += 2;
+  biosBar.style.width = prog + '%';
+  if (prog >= 100) { clearInterval(progInterval); }
+}, 40);
+// Boot complete
+setTimeout(() => {
+  document.getElementById('bios').style.transition = 'opacity 0.8s';
+  document.getElementById('bios').style.opacity = '0';
+  setTimeout(() => {
+    document.getElementById('bios').style.display = 'none';
+    document.getElementById('navbar').style.opacity = '1';
+    startHeroTerminal();
+  }, 800);
+}, lineDelay + 600);
+
+// ---- LIVE CLOCK ----
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('live-clock').textContent = `${h}:${m}:${s}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ---- HERO TERMINAL TYPING ----
+function startHeroTerminal() {
+  const body = document.getElementById('hero-term-body');
+  const lines = [
+    { type: 'cmd', text: 'whoami' },
+    { type: 'out', text: 'Pooja Madeswaran — CSD Engineer @ Sona College of Technology' },
+    { type: 'cmd', text: 'cat summary.txt' },
+    { type: 'out', text: 'Fresher | Python Proficient | AI & ML Specialist' },
+    { type: 'out', text: 'Full-Stack Developer | UI/UX Designer | Award Winner' },
+    { type: 'cmd', text: 'ls ./achievements' },
+    { type: 'out', text: '[1st] UI/UX Design — Pixel Era  [2nd] EmpowerGrid Paper  [3rd] ICTCIT 2025' },
+    { type: 'cmd', text: 'python3 --version && cgpa' },
+    { type: 'out', text: 'Python 3.x  |  CGPA: 8.7  |  Status: Currently Pursuing B.E.' },
+  ];
+
+  let delay = 0;
+  lines.forEach((line, idx) => {
+    delay += idx === 0 ? 400 : 500;
+    const d = delay;
+    setTimeout(() => {
+      const div = document.createElement('div');
+      div.className = 'term-line';
+      if (line.type === 'cmd') {
+        div.innerHTML = `<span class="term-prompt">pooja@portfolio:~$</span><span class="term-cmd"> ${line.text}</span>`;
+      } else {
+        div.innerHTML = `<span class="term-output">${line.text}</span>`;
+      }
+      body.appendChild(div);
+      // Add blinking cursor on last line
+      if (idx === lines.length - 1) {
+        const cur = document.createElement('div');
+        cur.className = 'term-line';
+        cur.innerHTML = `<span class="term-prompt">pooja@portfolio:~$</span> <span class="term-cursor"></span>`;
+        body.appendChild(cur);
+      }
+    }, d);
+  });
+}
+
+// ---- SCROLL FADE ----
+const faders = document.querySelectorAll('.fade-in');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach((entry, i) => {
+    if (entry.isIntersecting) {
+      setTimeout(() => entry.target.classList.add('visible'), 60 * (i % 4));
+    }
+  });
+}, { threshold: 0.1 });
+faders.forEach(f => observer.observe(f));
+
+// ---- INTERACTIVE TERMINAL ----
+const termOutput = document.getElementById('term-output-area');
+const termInput = document.getElementById('term-input');
+
+const termDB = {
+  help: () => [
+    { t: 'info', v: 'Available commands:' },
+    { t: 'amber', v: '  about       — Who is Pooja?' },
+    { t: 'amber', v: '  skills      — Technical skill set' },
+    { t: 'amber', v: '  projects    — All 6 AI projects' },
+    { t: 'amber', v: '  education   — Academic background' },
+    { t: 'amber', v: '  certifications — All certs listed' },
+    { t: 'amber', v: '  hackathons  — Competitions entered' },
+    { t: 'amber', v: '  awards      — Prizes & recognition' },
+    { t: 'amber', v: '  contact     — Get in touch' },
+    { t: 'amber', v: '  clear       — Clear terminal' },
+  ],
+  about: () => [
+    { t: 'info', v: 'Pooja Madeswaran — Computer Science & Design Engineer' },
+    { t: 'out',  v: 'Motivated fresher with strong proficiency in Python, Machine Learning,' },
+    { t: 'out',  v: 'Data Science, Full-Stack Development, and UI/UX Design.' },
+    { t: 'out',  v: '6 AI projects demonstrated at national-level hackathons including SIH.' },
+    { t: 'out',  v: 'Award-winning presenter and published co-author.' },
+    { t: 'out',  v: 'Location: Salem, Tamil Nadu, India' },
+    { t: 'out',  v: 'Languages: Tamil | English | Hindi' },
+  ],
+  education: () => [
+    { t: 'info', v: 'Education Records:' },
+    { t: 'out',  v: 'B.E. Computer Science & Design — Sona College of Technology' },
+    { t: 'out',  v: 'CGPA: 8.7  (Currently Pursuing)' },
+    { t: 'amber',v: 'Class X  : 474 / 500' },
+    { t: 'amber',v: 'Class XI : 530 / 600' },
+    { t: 'amber',v: 'Class XII: 545 / 600' },
+  ],
+  skills: () => [
+    { t: 'info', v: 'Core Technical Stack:' },
+    { t: 'out',  v: 'Languages    : Python (Proficient), C, C++, Java, OOP' },
+    { t: 'out',  v: 'AI/ML        : Machine Learning, Deep Learning, Data Science' },
+    { t: 'out',  v: '               Generative AI, Data Visualization' },
+    { t: 'out',  v: 'Design       : UI/UX, Figma, Design Thinking, Prototyping' },
+    { t: 'out',  v: 'Web/App      : Full-Stack Dev, Web Dev, App Dev' },
+    { t: 'out',  v: 'Tools        : GitHub, VS Code, NPTEL, Springboard' },
+  ],
+  projects: () => [
+    { t: 'info', v: '6 AI Projects:' },
+    { t: 'amber', v: '[01] AI Traffic Management System — real-time signal optimisation' },
+    { t: 'amber', v: '[02] Gram Pulse — AI assistant for farmers (regional language)' },
+    { t: 'amber', v: '[03] EmpowerGrid — AI platform for women entrepreneurs (2nd Prize)' },
+    { t: 'amber', v: '[04] Emergency Communication Bridge — sign language + emotion AI' },
+    { t: 'amber', v: '[05] Kolam Verse — AI cultural art platform (Smart India Hackathon)' },
+    { t: 'amber', v: '[06] Bangalore Traffic AI — predictive model (Gridlock 2.0)' },
+  ],
+  certifications: () => [
+    { t: 'info', v: 'Certifications (10+):' },
+    { t: 'out',  v: '01. Python for Data Science — NPTEL' },
+    { t: 'out',  v: '02. Design Thinking: A Primer — NPTEL' },
+    { t: 'out',  v: '03. AI for Entrepreneurship — Intel Skill Dunia' },
+    { t: 'out',  v: '04. Data Science with AI — Internshala (Internship)' },
+    { t: 'out',  v: '05. Digital 101 — Future Skills Prime' },
+    { t: 'out',  v: '06. Digital Engineering — Future Skills Prime' },
+    { t: 'out',  v: '07. Data Visualization — Future Skills Prime (NASSCOM)' },
+    { t: 'out',  v: '08. Gen AI Career Accelerator' },
+    { t: 'out',  v: '09. Pragati Internship — Infosys Springboard' },
+    { t: 'out',  v: '10. Programming in C, C++ & Java' },
+  ],
+  hackathons: () => [
+    { t: 'info', v: '4 National Hackathons:' },
+    { t: 'amber', v: '[1] UIDAI Data Hackathon — national data challenge' },
+    { t: 'amber', v: '[2] Google Gemini 3 Hackathon — national AI competition' },
+    { t: 'amber', v: '[3] Smart India Hackathon — govt national level (Kolam Verse)' },
+    { t: 'amber', v: '[4] Gridlock Hackathon 2.0 — Bangalore traffic AI solution' },
+  ],
+  awards: () => [
+    { t: 'info', v: 'Prizes & Recognition:' },
+    { t: 'out',  v: '🥇 1st Prize: UI/UX Design — Pixel Era UI Design Event' },
+    { t: 'out',  v: '🥈 2nd Prize: Paper Presentation — EmpowerGrid Project' },
+    { t: 'out',  v: '🥉 3rd Prize: International Paper — ICTCIT 2025, SRM University' },
+    { t: 'out',  v: '⭐ Shortlisted: Women\'s Flipkart Internship — GWC 7.0 (National)' },
+    { t: 'out',  v: '◈  National Presenter: Smart India Hackathon (Government Level)' },
+    { t: 'out',  v: '★  Sun TV Events Award — National Media Recognition' },
+    { t: 'out',  v: '✍  Published Co-Author: Mounathin Satham (Tamil Literature)' },
+  ],
+  contact: () => [
+    { t: 'info', v: 'Contact Pooja:' },
+    { t: 'out',  v: 'Phone  : +91 8122517070' },
+    { t: 'out',  v: 'Email  : pooja.24csd@sonatech.ac.in' },
+    { t: 'out',  v: 'Location: Salem, Tamil Nadu, India' },
+    { t: 'out',  v: 'LinkedIn: linkedin.com/in/pooja-madeswaran-2415a5340' },
+    { t: 'out',  v: 'GitHub  : github.com/Pooja-123445' },
+  ],
+};
+
+function addTermLine(cls, text) {
+  const div = document.createElement('div');
+  div.className = 'to-line ' + cls;
+  div.textContent = text;
+  termOutput.appendChild(div);
+  termOutput.scrollTop = termOutput.scrollHeight;
+}
+
+// Welcome message
+addTermLine('cmd', '> Welcome to Pooja\'s interactive terminal');
+addTermLine('info', '  Type "help" to see available commands.');
+
+termInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const val = termInput.value.trim().toLowerCase();
+    if (!val) return;
+    addTermLine('cmd', '$ ' + val);
+    termInput.value = '';
+    if (val === 'clear') {
+      termOutput.innerHTML = '';
+      addTermLine('info', 'Terminal cleared. Type "help" for commands.');
+      return;
+    }
+    if (termDB[val]) {
+      termDB[val]().forEach(l => addTermLine(l.t, l.v));
+    } else {
+      addTermLine('err', 'command not found: ' + val + '. Try "help"');
+    }
+  }
+});
+</script>
+</body>
+</html>
